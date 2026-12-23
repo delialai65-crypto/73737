@@ -1,0 +1,2130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>165 數位防禦陣線 — 反詐騙 3D 互動防禦網站</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;800&display=swap');
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040814;
+      color: #f1f5f9;
+      font-family: 'Noto Sans TC', sans-serif;
+    }
+
+    .font-tech { font-family: 'Orbitron', 'Noto Sans TC', sans-serif; }
+
+    #scene-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #scene-canvas:active { cursor: grabbing; }
+
+    /* 毛玻璃防禦面板 */
+    .glass-panel {
+      background: rgba(7, 15, 34, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .vip-glow-card {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(17, 24, 39, 0.88));
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      box-shadow: 0 16px 40px rgba(245, 158, 11, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* 畫面邊緣回饋（守護青光 / 警戒紅光） */
+    #feedback-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    /* 自訂捲軸 */
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.4); border-radius: 999px; }
+
+    /* 3D 課本翻頁微動畫 */
+    @keyframes pageTurnIn {
+      0% { opacity: 0.25; transform: translateX(14px) rotateY(-8deg); }
+      100% { opacity: 1; transform: translateX(0) rotateY(0deg); }
+    }
+    .book-page-anim {
+      animation: pageTurnIn 0.28s ease-out;
+      transform-style: preserve-3d;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D 畫布 -->
+  <canvas id="scene-canvas"></canvas>
+
+  <!-- 判定回饋光暈 -->
+  <div id="feedback-vignette"></div>
+
+  <!-- 遊戲大廳（防禦指揮大廳） -->
+  <section id="game-lobby" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/65 backdrop-blur-md p-4 overflow-y-auto custom-scroll">
+    <div class="glass-panel rounded-3xl w-full max-w-4xl p-5 sm:p-7 space-y-5 my-auto border-cyan-400/40">
+      <!-- 大廳頂部列 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 pb-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+            <span class="text-xs font-bold tracking-widest text-cyan-300 uppercase font-tech">165 CYBER DEFENSE LOBBY</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-black text-white mt-1">165 數位防禦陣線 — 指揮大廳</h1>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" id="lobby-member-pill" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/80 text-slate-200 text-xs font-bold cursor-pointer transition">
+            訪客模式
+          </button>
+          <button type="button" id="lobby-btn-member-home" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-bold cursor-pointer transition">
+            會員首頁
+          </button>
+          <button type="button" id="lobby-btn-auth" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-200 text-xs font-bold cursor-pointer transition">
+            登入 / 註冊
+          </button>
+          <button type="button" id="lobby-btn-checkout" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 text-xs font-black cursor-pointer transition">
+            升級會員
+          </button>
+          <button type="button" id="lobby-btn-book" class="px-3.5 py-1.5 rounded-xl bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/60 text-indigo-200 text-xs font-bold cursor-pointer transition">
+            3D 課本與講義
+          </button>
+          <button type="button" id="lobby-btn-guide" class="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold cursor-pointer transition">
+            165 求助卡
+          </button>
+        </div>
+      </div>
+
+      <!-- 大廳主體：左側模式與啟動，右側威脅簡報 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="text-xs font-bold text-cyan-300 tracking-wider">1. 選擇防禦演練模式</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="mode-selector">
+            <button type="button" data-mode="guided" class="mode-card text-left p-3.5 rounded-2xl border border-slate-700/80 bg-slate-900/70 hover:border-cyan-400/60 transition cursor-pointer">
+              <div class="text-xs font-black text-emerald-300">新手導覽</div>
+              <div class="text-[11px] text-slate-300 mt-1 leading-relaxed">先練核心情境，每題 +15 分，適合初次認識防詐破綻。</div>
+            </button>
+            <button type="button" data-mode="standard" class="mode-card text-left p-3.5 rounded-2xl border border-cyan-400 bg-cyan-950/40 transition cursor-pointer">
+              <div class="text-xs font-black text-cyan-300">標準防禦</div>
+              <div class="text-[11px] text-slate-300 mt-1 leading-relaxed">完整雙情境演練，每題 +20 分，全面強化日常警覺。</div>
+            </button>
+            <button type="button" data-mode="challenge" class="mode-card text-left p-3.5 rounded-2xl border border-slate-700/80 bg-slate-900/70 hover:border-amber-400/60 transition cursor-pointer">
+              <div class="text-xs font-black text-amber-300">特攻高分</div>
+              <div class="text-[11px] text-slate-300 mt-1 leading-relaxed">高難度混雜正常查證情境，每題 +35 分並支援連擊加倍。</div>
+            </button>
+          </div>
+
+          <!-- 當前進度摘要 -->
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="text-[11px] text-slate-400">已解除威脅節點</div>
+              <div id="lobby-progress" class="text-xl font-extrabold text-cyan-300 font-tech mt-0.5">0 / 5</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-400">目前防禦評分</div>
+              <div id="lobby-score" class="text-xl font-extrabold text-white font-tech mt-0.5">0</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-400">最高連擊</div>
+              <div id="lobby-streak" class="text-xl font-extrabold text-amber-300 font-tech mt-0.5">0 連擊</div>
+            </div>
+            <button type="button" id="lobby-btn-reset" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700 cursor-pointer transition">
+              重設進度
+            </button>
+          </div>
+
+          <!-- 進入 3D 戰場主按鈕 -->
+          <button type="button" id="btn-enter-arena" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-sky-400 hover:from-cyan-400 hover:to-sky-300 text-slate-950 font-black text-base tracking-wide shadow-lg shadow-cyan-500/25 cursor-pointer transition">
+            進入 3D 防禦戰場 →
+          </button>
+        </div>
+
+        <!-- 右側五大威脅簡報 -->
+        <div class="lg:col-span-5 rounded-2xl bg-slate-900/75 border border-slate-800 p-4 space-y-3">
+          <div class="text-xs font-bold text-amber-300 tracking-wider">2. 軌道五大詐騙威脅簡報</div>
+          <div id="lobby-threat-list" class="space-y-2 max-h-64 overflow-y-auto custom-scroll pr-1"></div>
+          <p class="text-[11px] text-slate-400 leading-relaxed pt-1 border-t border-slate-800/80">
+            提示：進入 3D 空間後可拖曳旋轉視角，點擊周圍警戒節點即可啟動情境查證測驗。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 左上角：防禦指揮抬頭顯示器（HUD） -->
+  <header class="fixed top-3 left-3 z-20 flex flex-col gap-2 max-w-[92vw] sm:max-w-sm pointer-events-none">
+    <div class="glass-panel rounded-2xl p-3.5 pointer-events-auto">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span class="text-xs font-bold tracking-wider text-cyan-300 uppercase font-tech">165 SHIELD</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="hud-btn-lobby" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-cyan-200 border border-cyan-500/30 cursor-pointer transition">
+            回大廳
+          </button>
+          <button type="button" id="hud-btn-book" class="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-200 border border-indigo-400/40 cursor-pointer transition">
+            3D 課本
+          </button>
+          <button type="button" id="btn-open-guide" class="text-[11px] px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 cursor-pointer transition">
+            165 求助卡
+          </button>
+          <button type="button" id="btn-mute" aria-label="切換音效" class="p-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer transition">
+            <svg id="icon-sound-on" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <svg id="icon-sound-off" class="w-3.5 h-3.5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <h2 class="text-sm sm:text-base font-extrabold text-white tracking-wide">反詐騙 3D 互動防禦網站</h2>
+      <p class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
+        拖曳旋轉視角，點擊周圍警戒節點進行情境查證。
+      </p>
+
+      <!-- 防禦進度與分數 -->
+      <div class="mt-3 pt-3 border-t border-slate-800/90">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="text-slate-300 font-medium">威脅解除進度</span>
+          <span id="hud-progress-text" class="font-bold text-cyan-300 font-tech">0 / 5</span>
+        </div>
+        <div class="w-full h-2 bg-slate-800/90 rounded-full overflow-hidden mb-2.5">
+          <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400">防禦評分</div>
+            <div id="hud-score" class="text-xl sm:text-2xl font-extrabold text-white font-tech leading-none mt-0.5">0</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-slate-400">連擊倍率</div>
+            <div id="hud-combo" class="text-sm font-black text-amber-300 font-tech mt-0.5">x1.0 (0連)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 右上角：威脅節點快速選擇列 -->
+  <aside class="fixed top-3 right-3 z-20 flex flex-col items-end gap-2 max-w-[92vw]">
+    <div class="glass-panel rounded-2xl p-2.5 flex flex-wrap sm:flex-nowrap items-center gap-1.5" id="threat-quick-bar"></div>
+
+    <!-- 全部通關徽章（初始隱藏） -->
+    <div id="badge-complete" class="hidden glass-panel rounded-2xl px-4 py-2.5 border-emerald-400/60 bg-emerald-950/70 text-emerald-200 text-xs font-bold flex items-center justify-between gap-2 w-56 sm:w-64">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-emerald-300 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+        </svg>
+        <span>全區防盾已展開！</span>
+      </div>
+      <button type="button" id="btn-open-certificate" class="px-2 py-1 rounded-lg bg-emerald-400 text-slate-950 text-[11px] font-black cursor-pointer hover:bg-emerald-300 transition">
+        通關證書
+      </button>
+    </div>
+  </aside>
+
+  <!-- 165 數位防禦守護者通關證書 Modal -->
+  <div id="certificate-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto custom-scroll">
+    <div class="vip-glow-card rounded-3xl w-full max-w-lg p-6 space-y-4 my-auto border-emerald-400/60">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/60">
+          165 DIGITAL GUARDIAN CERTIFICATE
+        </span>
+        <button type="button" id="btn-close-certificate" class="w-8 h-8 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition">✕</button>
+      </div>
+      <div class="text-center space-y-1 py-1">
+        <div class="text-xs text-cyan-300 font-bold tracking-widest">全區防禦護盾已完全展開</div>
+        <h2 class="text-2xl font-black text-white">165 數位防禦守護者證書</h2>
+        <p id="cert-holder-name" class="text-sm text-amber-300 font-bold">守護者：訪客防禦員</p>
+      </div>
+      <div class="rounded-2xl bg-slate-950/75 border border-slate-700/80 p-4 space-y-2 text-xs text-slate-200">
+        <div class="flex justify-between"><span>已解除威脅節點</span><strong id="cert-solved" class="text-emerald-300 font-tech">5 / 5</strong></div>
+        <div class="flex justify-between"><span>最終防禦評分</span><strong id="cert-score" class="text-cyan-300 font-tech">0</strong></div>
+        <div class="flex justify-between"><span>最高連續答對</span><strong id="cert-streak" class="text-amber-300 font-tech">0 連擊</strong></div>
+        <div class="pt-2 border-t border-slate-800 text-[11px] text-cyan-200 leading-relaxed">
+          防詐宣言：遇可疑來電、投資群組、解除分期、釣魚簡訊或 AI 視訊，一律「一聽、二掛、三撥打 165」查證。
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="btn-copy-certificate" class="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black cursor-pointer transition">
+          複製證書摘要
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 情境闖關測驗 Modal -->
+  <div id="quiz-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 overflow-y-auto custom-scroll">
+    <div class="glass-panel rounded-3xl w-full max-w-xl p-5 sm:p-7 relative my-auto border-cyan-400/40">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="quiz-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/40">
+              威脅情境模擬
+            </span>
+            <span id="quiz-case-counter" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+              情境 1 / 2
+            </span>
+          </div>
+          <h3 id="quiz-title" class="text-xl sm:text-2xl font-black text-white mt-1.5">威脅標題</h3>
+        </div>
+        <button type="button" id="btn-close-quiz" aria-label="關閉測驗" class="w-9 h-9 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition shrink-0">
+          ✕
+        </button>
+      </div>
+
+      <!-- 模擬訊息／來電卡片 -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-700/80 p-4 mb-5">
+        <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+          <span id="quiz-sender">發訊來源：未知號碼</span>
+          <span class="text-amber-300/90 font-medium">請仔細檢視內容</span>
+        </div>
+        <p id="quiz-scenario" class="text-sm sm:text-base text-slate-100 leading-relaxed"></p>
+      </div>
+
+      <!-- 步驟 1：判斷是否為詐騙 -->
+      <div id="step-1" class="space-y-3">
+        <div class="text-xs sm:text-sm font-bold text-cyan-300">步驟 1：你判斷這則訊息或來電是詐騙嗎？</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" id="btn-judge-scam" class="py-3 px-4 rounded-2xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-bold text-sm cursor-pointer transition">
+            這是詐騙，提高警覺！
+          </button>
+          <button type="button" id="btn-judge-safe" class="py-3 px-4 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-bold text-sm cursor-pointer transition">
+            看起來正常，沒有問題
+          </button>
+        </div>
+      </div>
+
+      <!-- 步驟 2：找出關鍵破綻 -->
+      <div id="step-2" class="hidden space-y-3">
+        <div class="text-xs sm:text-sm font-bold text-cyan-300">步驟 2：這背後最關鍵的破綻或查證原則是什麼？</div>
+        <div id="clue-options" class="flex flex-col gap-2.5"></div>
+      </div>
+
+      <!-- 結果與防詐解析 -->
+      <div id="quiz-result" class="hidden mt-4 rounded-2xl p-4 border">
+        <div id="result-title" class="text-sm font-black mb-1.5"></div>
+        <p id="result-explanation" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" id="btn-next-case" class="px-4 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 border border-amber-400/50 text-xs font-bold cursor-pointer transition">
+            下一題情境 →
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-retry-quiz" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-600 cursor-pointer transition">
+              再測一次
+            </button>
+            <button type="button" id="btn-done-quiz" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-xs font-bold text-slate-950 cursor-pointer transition">
+              完成並返回 3D 空間
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D 課本與反詐騙預習講義 Modal -->
+  <div id="textbook-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto custom-scroll">
+    <div class="glass-panel rounded-3xl w-full max-w-3xl overflow-hidden my-auto border-indigo-400/40">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-900/70">
+        <div>
+          <span class="text-[11px] font-bold text-indigo-300 tracking-wider uppercase font-tech">3D ANTI-SCAM TEXTBOOK</span>
+          <h3 class="text-lg sm:text-xl font-black text-white">防詐預習講義與 3D 課本</h3>
+        </div>
+        <button type="button" id="btn-close-book" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- 章節頁籤 -->
+      <div id="book-tabs" class="flex items-center gap-1.5 px-5 py-2.5 bg-slate-950/60 border-b border-slate-800/80 overflow-x-auto custom-scroll"></div>
+
+      <!-- 課本內容區 -->
+      <div id="book-page-content" class="p-5 sm:p-6 space-y-4 max-h-[65vh] overflow-y-auto custom-scroll book-page-anim"></div>
+
+      <!-- 翻頁與實戰演練按鈕 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-800 bg-slate-900/70">
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-book-prev" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 cursor-pointer transition">
+            ← 上一章
+          </button>
+          <button type="button" id="btn-book-next" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 cursor-pointer transition">
+            下一章 →
+          </button>
+        </div>
+        <button type="button" id="btn-book-practice" class="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black cursor-pointer transition">
+          前往此章節 3D 威脅演練
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 165 防詐三步驟與三不三要 Modal -->
+  <div id="guide-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 overflow-y-auto custom-scroll">
+    <div class="glass-panel rounded-3xl w-full max-w-lg overflow-hidden my-auto border-amber-400/40">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-900/70">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+          <h3 class="text-base sm:text-lg font-black text-white">165 防詐三步驟與三不三要</h3>
+        </div>
+        <button type="button" id="btn-close-guide" aria-label="關閉求助卡" class="w-8 h-8 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4 text-xs sm:text-sm max-h-[75vh]">
+        <div class="rounded-2xl bg-amber-950/35 border border-amber-400/40 p-3.5 space-y-1.5 text-amber-100">
+          <div class="font-bold text-amber-300">防詐三步驟</div>
+          <p>1. <strong class="text-white">一聽</strong>：冷靜聽清楚對方說什麼，不隨急迫或威脅語氣起舞。</p>
+          <p>2. <strong class="text-white">二掛</strong>：立刻掛斷可疑電話或離開不明連結，改由官方管道查證。</p>
+          <p>3. <strong class="text-white">三撥打 165</strong>：隨時撥打 24 小時 165 反詐騙諮詢專線求證或報案。</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="rounded-2xl bg-rose-950/35 border border-rose-500/35 p-3.5 space-y-1.5">
+            <div class="font-bold text-rose-300 mb-1">三不原則</div>
+            <p class="text-slate-200">✕ <strong class="text-white">不聽信</strong> 不明來電與穩賺投資</p>
+            <p class="text-slate-200">✕ <strong class="text-white">不點擊</strong> 陌生簡訊短網址</p>
+            <p class="text-slate-200">✕ <strong class="text-white">不操作</strong> 對方指示的 ATM / 網銀</p>
+          </div>
+          <div class="rounded-2xl bg-emerald-950/35 border border-emerald-500/35 p-3.5 space-y-1.5">
+            <div class="font-bold text-emerald-300 mb-1">三要原則</div>
+            <p class="text-slate-200">✓ <strong class="text-white">要冷靜</strong> 遇威脅或急迫語氣先暫停</p>
+            <p class="text-slate-200">✓ <strong class="text-white">要查證</strong> 透過親友原有號碼或官方確認</p>
+            <p class="text-slate-200">✓ <strong class="text-white">要保存</strong> 截圖對話、帳號與轉帳紀錄</p>
+          </div>
+        </div>
+
+        <!-- 165 通報查證線索模板與一鍵複製 -->
+        <div class="rounded-2xl bg-slate-900/85 border border-cyan-500/35 p-3.5 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-cyan-300">165 通報／查證線索整理模板</span>
+            <button type="button" id="btn-copy-165-checklist" class="px-3 py-1 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-[11px] cursor-pointer transition">
+              一鍵複製清單
+            </button>
+          </div>
+          <pre id="checklist-165-text" class="whitespace-pre-wrap text-[11px] text-slate-200 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 leading-relaxed">【165 防詐查證／通報線索紀錄】
+1. 接觸管道（電話／LINE／簡訊／視訊／網站）：
+2. 對方自稱身分／來電號碼／帳號或網址：
+3. 對方要求動作（匯款／操作ATM／給驗證碼／下載App）：
+4. 是否已保留對話截圖、轉帳明細或通話紀錄：
+※ 提醒：遇可疑狀況請立即冷靜查證，並撥打 24 小時 165 專線。</pre>
+          <div id="copy-165-feedback" class="hidden text-[11px] text-emerald-300 font-bold"></div>
+        </div>
+
+        <!-- 詐騙話術關鍵字速查表 -->
+        <div class="rounded-2xl bg-slate-900/85 border border-amber-500/35 p-3.5 space-y-2.5 text-xs">
+          <div class="font-bold text-amber-300">常見詐騙話術關鍵字速查（點擊查看防範提示）</div>
+          <div class="flex flex-wrap gap-1.5" id="scam-keyword-chips">
+            <button type="button" data-kw="監管帳戶" class="kw-chip px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-bold text-[11px] cursor-pointer">監管帳戶</button>
+            <button type="button" data-kw="解除分期" class="kw-chip px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-bold text-[11px] cursor-pointer">解除分期</button>
+            <button type="button" data-kw="保證獲利" class="kw-chip px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-bold text-[11px] cursor-pointer">保證獲利</button>
+            <button type="button" data-kw=".xyz / 短網址" class="kw-chip px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-bold text-[11px] cursor-pointer">.xyz / 短網址</button>
+            <button type="button" data-kw="急借錢 / 換新號" class="kw-chip px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-bold text-[11px] cursor-pointer">急借錢 / 換新號</button>
+          </div>
+          <div id="scam-keyword-detail" class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5 text-xs text-slate-200 leading-relaxed">
+            點擊上方任一高風險關鍵字，立即檢視對應的詐騙特徵與防禦行動。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 豪華登入 / 註冊 Modal -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto custom-scroll">
+    <div class="vip-glow-card rounded-3xl w-full max-w-md p-6 relative my-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-amber-300 tracking-wider uppercase font-tech">165 MEMBER ACCESS</span>
+          <h3 id="auth-modal-title" class="text-xl font-black text-white mt-0.5">會員登入</h3>
+        </div>
+        <button type="button" id="btn-close-auth" class="w-8 h-8 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- 登入 / 註冊切換 -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs font-bold">
+        <button type="button" id="tab-auth-login" class="py-2 rounded-xl bg-cyan-400 text-slate-950 cursor-pointer transition">登入帳號</button>
+        <button type="button" id="tab-auth-register" class="py-2 rounded-xl text-slate-300 hover:text-white cursor-pointer transition">註冊新帳號</button>
+      </div>
+
+      <form id="auth-form" class="space-y-3 text-xs">
+        <div id="auth-name-field" class="hidden space-y-1">
+          <label class="text-slate-300 font-bold">防禦者暱稱</label>
+          <input id="auth-name" type="text" placeholder="例如：林防禦官" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white" />
+        </div>
+        <div class="space-y-1">
+          <label class="text-slate-300 font-bold">電子信箱</label>
+          <input id="auth-email" type="email" required placeholder="guardian@example.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white" />
+        </div>
+        <div class="space-y-1">
+          <label class="text-slate-300 font-bold">安全密碼</label>
+          <input id="auth-password" type="password" required minlength="4" placeholder="至少 4 個字元" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-cyan-400 focus:outline-none text-white" />
+        </div>
+        <div id="auth-error" class="hidden text-rose-300 bg-rose-950/50 border border-rose-500/40 rounded-xl px-3 py-2"></div>
+        <button type="submit" id="btn-auth-submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-slate-950 font-black text-sm cursor-pointer transition">
+          立即登入
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 購買會員方案與模擬付款 Modal -->
+  <div id="checkout-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto custom-scroll">
+    <div class="vip-glow-card rounded-3xl w-full max-w-2xl p-6 relative my-auto space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold text-amber-300 tracking-wider uppercase font-tech">VIP MEMBERSHIP CHECKOUT</span>
+          <h3 class="text-xl sm:text-2xl font-black text-white mt-0.5">升級數位防禦會員方案</h3>
+        </div>
+        <button type="button" id="btn-close-checkout" class="w-8 h-8 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition">✕</button>
+      </div>
+
+      <!-- 方案選擇 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <button type="button" data-plan="monthly" class="plan-card text-left p-4 rounded-2xl border border-amber-400 bg-amber-500/15 space-y-1.5 cursor-pointer transition">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-amber-300 text-sm">月付防禦通行證</span>
+            <span class="font-tech font-bold text-white text-base">NT$ 149 / 月</span>
+          </div>
+          <p class="text-slate-200 leading-relaxed">解鎖全章節 3D 課本進階解析、雲端進度同步與專屬 VIP 徽章。</p>
+        </button>
+        <button type="button" data-plan="yearly" class="plan-card text-left p-4 rounded-2xl border border-slate-700 bg-slate-900/75 hover:border-amber-400/60 space-y-1.5 cursor-pointer transition">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-emerald-300 text-sm">年付守護者方案（省 25%）</span>
+            <span class="font-tech font-bold text-white text-base">NT$ 1,340 / 年</span>
+          </div>
+          <p class="text-slate-200 leading-relaxed">全年完整防詐演練權限、高分挑戰加成與家庭防詐共享提醒。</p>
+        </button>
+      </div>
+
+      <!-- 付款方式與模擬卡號 -->
+      <div class="rounded-2xl bg-slate-900/85 border border-slate-800 p-4 space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-cyan-300">選擇付款方式（展示用模擬結帳）</span>
+          <span id="checkout-summary-price" class="font-tech font-bold text-amber-300">應付金額：NT$ 149</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-pay="card" class="pay-method py-2 px-3 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-200 font-bold cursor-pointer">信用卡 / 金融卡</button>
+          <button type="button" data-pay="linepay" class="pay-method py-2 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold cursor-pointer">LINE Pay</button>
+          <button type="button" data-pay="atm" class="pay-method py-2 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold cursor-pointer">虛擬 ATM</button>
+        </div>
+        <div id="card-fields" class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+          <input id="pay-card-num" type="text" value="4242 •••• •••• 4242" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200" />
+          <input id="pay-card-exp" type="text" value="12/29" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-200" />
+        </div>
+      </div>
+
+      <div id="checkout-success" class="hidden rounded-2xl bg-emerald-950/60 border border-emerald-400/60 p-4 text-xs text-emerald-100 space-y-1">
+        <div class="font-black text-emerald-300 text-sm">✓ 會員方案開通成功！</div>
+        <p id="checkout-success-desc"></p>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5">
+        <button type="button" id="btn-cancel-checkout" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer">取消</button>
+        <button type="button" id="btn-confirm-pay" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-black text-xs sm:text-sm cursor-pointer transition">
+          確認付款並開通會員
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 會員首頁 Modal -->
+  <div id="member-home-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto custom-scroll">
+    <div class="glass-panel rounded-3xl w-full max-w-3xl overflow-hidden my-auto border-amber-400/40">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-900/75">
+        <div>
+          <span class="text-[11px] font-bold text-amber-300 tracking-wider uppercase font-tech">MEMBER DASHBOARD</span>
+          <h3 class="text-lg sm:text-xl font-black text-white">會員首頁 — 防禦中心</h3>
+        </div>
+        <button type="button" id="btn-close-member-home" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition">✕</button>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto custom-scroll">
+        <!-- 會員身分與等級卡片 -->
+        <div class="vip-glow-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="member-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-800 text-slate-300 border border-slate-600">
+                FREE 免費訪客
+              </span>
+              <span id="member-expiry" class="text-[11px] text-cyan-300">尚未開通付費會員</span>
+            </div>
+            <h4 id="member-greeting" class="text-xl font-black text-white">尚未登入會員帳號</h4>
+            <p id="member-email-display" class="text-xs text-slate-300">登入後可解鎖專屬會員權益、購買進階方案與查看防禦紀錄。</p>
+            <div id="member-profile-edit" class="hidden pt-2 flex flex-wrap items-center gap-2">
+              <input id="member-codename-input" type="text" maxlength="20" placeholder="輸入新的防禦代號" class="px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-600 focus:border-cyan-400 focus:outline-none text-xs text-white" />
+              <button type="button" id="btn-save-codename" class="px-3 py-1.5 rounded-xl bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/60 text-cyan-200 text-xs font-bold cursor-pointer transition">
+                儲存代號
+              </button>
+              <button type="button" id="btn-cancel-subscription" class="hidden px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 text-xs font-bold cursor-pointer transition">
+                取消方案續訂
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-wrap sm:flex-col gap-2 shrink-0">
+            <button type="button" id="btn-open-auth-from-member" class="px-4 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black cursor-pointer transition">
+              登入 / 註冊帳號
+            </button>
+            <button type="button" id="btn-open-checkout-from-member" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 text-xs font-black cursor-pointer transition">
+              購買 / 升級會員
+            </button>
+            <button type="button" id="btn-member-logout" class="hidden px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold cursor-pointer transition">
+              登出帳號
+            </button>
+          </div>
+        </div>
+
+        <!-- 會員數據統計 -->
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400">累計防禦評分</div>
+            <div id="member-stat-score" class="text-xl font-black text-cyan-300 font-tech mt-1">0</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400">解除威脅節點</div>
+            <div id="member-stat-solved" class="text-xl font-black text-emerald-300 font-tech mt-1">0 / 5</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400">錯題複習數</div>
+            <div id="member-stat-mistakes" class="text-xl font-black text-amber-300 font-tech mt-1">0</div>
+          </div>
+        </div>
+
+        <!-- 防禦成就徽章牆 -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-emerald-300 tracking-wider">防禦成就徽章</div>
+          <div id="member-achievements-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        </div>
+
+        <!-- 購買紀錄 -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-amber-300 tracking-wider">會員方案與訂單紀錄</div>
+          <div id="member-orders-list" class="rounded-2xl bg-slate-900/75 border border-slate-800 p-3.5 text-xs text-slate-300 space-y-2">
+            尚無付款紀錄。
+          </div>
+        </div>
+
+        <!-- 錯題複習本 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-rose-300 tracking-wider">錯題複習本（答錯情境自動收錄）</span>
+            <button type="button" id="btn-clear-mistakes" class="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer">清空紀錄</button>
+          </div>
+          <div id="member-mistakes-list" class="rounded-2xl bg-slate-900/75 border border-slate-800 p-3.5 text-xs text-slate-300 space-y-2">
+            目前沒有錯題紀錄，繼續保持高警覺！
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 合成音效系統（Web Audio API）
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+      playClick() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.05);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.065);
+      }
+      playSuccess() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+          gain.gain.setValueAtTime(0.14, now + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.18);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.07);
+          osc.stop(now + idx * 0.07 + 0.19);
+        });
+      }
+      playAlert() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(135, now + 0.22);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+    }
+    const sound = new SoundFX();
+
+    // =========================================================================
+    // 2. 威脅情境題庫與 3D 課本講義資料
+    // =========================================================================
+    const THREAT_DATA = [
+      {
+        id: 'police',
+        shortName: '假檢警',
+        title: '假冒檢警監管帳戶',
+        badge: '高危來電威脅',
+        angle: 0,
+        radius: 6.2,
+        yOffset: 0.5,
+        cases: [
+          {
+            sender: '來電顯示：+886-2-0000-0165（自稱台北地檢署檢察官）',
+            scenario: '「你的身分證涉及洗錢案件，法院已核發凍結令！請立刻將名下存款轉入『國家安全監管帳戶』接受查核，並保密不得告訴家人，否則將立即拘提。」',
+            isScam: true,
+            clues: [
+              { text: '檢警與法院絕不會要求轉帳至「監管帳戶」，也不會用電話要求保密或交出存摺提款卡', correct: true },
+              { text: '來電開頭有「+886」代表是國際漫遊加密辦案專線，必須配合', correct: false },
+              { text: '只要立刻匯款就能證明清白，事後再向法院申請退回', correct: false },
+            ],
+            explanation: '司法與檢警機關偵辦案件絕不會要求民眾匯款至任何「監管帳戶」或交付金融卡、密碼。遇此情境請直接掛斷，並撥打 165 查證。',
+          },
+          {
+            sender: '來電顯示：轄區派出所市話（通知拾獲遺失證件）',
+            scenario: '「你好，這裡是派出所警員，我們撿到你遺失的健保卡，請你方便時親自帶身分證來所裡認領，不會在電話中要求你操作 ATM 或提供銀行密碼。」',
+            isScam: false,
+            clues: [
+              { text: '僅通知親赴派出所認領且不涉及匯款、ATM 或密碼，但仍可回撥警局公開市話確認', correct: true },
+              { text: '只要提到「派出所」三個字就一定是詐騙，直接報警', correct: false },
+              { text: '應該在電話中先報出提款卡密碼讓員警核對身分', correct: false },
+            ],
+            explanation: '正常警政通知不會要求轉帳或操作 ATM；若想確認真偽，可自行查詢該分局公開電話回撥查證，避免輕信不明來電。',
+          },
+        ],
+      },
+      {
+        id: 'invest',
+        shortName: '假投資',
+        title: '飆股群組與假投資平台',
+        badge: '高財損陷阱',
+        angle: (Math.PI * 2) / 5,
+        radius: 6.2,
+        yOffset: -0.4,
+        cases: [
+          {
+            sender: 'LINE 投資群組：「投顧老師陳副總」',
+            scenario: '「本週主力鎖定飆股，內部申購保證獲利 35%！名額只剩最後兩位，請今天 15:00 前將資金匯入指定『代操專員個人帳戶』，出金完全免手續費。」',
+            isScam: true,
+            clues: [
+              { text: '宣稱「保證獲利、穩賺不賠」且要求匯款至個人或不明公司帳戶，高度符合假投資詐騙', correct: true },
+              { text: '群組裡有很多成員貼出獲利截圖，代表平台安全可靠', correct: false },
+              { text: '只要先小額匯款試水溫，能出金就代表沒有風險', correct: false },
+            ],
+            explanation: '合法金融投資絕無「保證獲利、穩賺不賠」，更不會要求將投資款項匯入個人帳戶或下載不明 App。詐騙集團常先用小額出金取信，再誘導大額投入。',
+          },
+          {
+            sender: '證券商官方 App 推播通知',
+            scenario: '「您於本證券商開立之合法交割帳戶已完成定期定額扣款設定，所有委託與帳務皆可於官方 App 帳務明細查詢，客服不會透過 LINE 群組要求私下轉帳。」',
+            isScam: false,
+            clues: [
+              { text: '透過既有官方 App 核對帳務且不涉及私下轉帳或保證獲利，仍應留意釣魚連結', correct: true },
+              { text: '所有投資訊息都一定是詐騙，看到帳務通知也要立刻匯款驗證', correct: false },
+              { text: '只要有人在 LINE 說自己是營業員，就可以把網銀帳密交給他代操', correct: false },
+            ],
+            explanation: '查核投資帳務請以自己原本安裝的官方券商 App 或官方客服為準，切勿點擊陌生連結或聽從群組指示轉帳。',
+          },
+        ],
+      },
+      {
+        id: 'installment',
+        shortName: '解除分期',
+        title: '假冒客服解除分期付款',
+        badge: 'ATM / 網銀誘導',
+        angle: (Math.PI * 2 * 2) / 5,
+        radius: 6.2,
+        yOffset: 0.6,
+        cases: [
+          {
+            sender: '自稱電商客服人員（來電顯示含 + 號）',
+            scenario: '「系統誤將您的訂單設為『連續 12 期分期付款』，今晚 12 點會扣款 36,000 元！請您現在去 ATM 或打開網銀，依照專員指示操作『取消設定』。」',
+            isScam: true,
+            clues: [
+              { text: 'ATM 與一般網銀功能只有「轉帳、繳費、提款」，根本無法「解除分期付款」', correct: true },
+              { text: '客服語氣很焦急並能說出我買過什麼商品，代表一定是真的', correct: false },
+              { text: '只要照著指示輸入的數字不是金額而是「代碼」，就不會被扣款', correct: false },
+            ],
+            explanation: 'ATM 沒有「解除分期付款」功能！凡是客服來電要求去 ATM 或操作網銀進行設定、匯款，都是典型的解除分期詐騙。',
+          },
+          {
+            sender: '購物平台訂單狀態頁（自行登入官方網站查看）',
+            scenario: '「您在官方網站登入帳號後，於『我的訂單』中看到該筆訂單狀態為『已完成付款／一次付清』，並無任何分期扣款紀錄。」',
+            isScam: false,
+            clues: [
+              { text: '自行從官方網站登入查證訂單狀態，比聽信陌生來電更可靠', correct: true },
+              { text: '訂單顯示一次付清代表一定會被重複扣款，必須立刻去 ATM 取消', correct: false },
+              { text: '只要接到自稱客服的電話，不管說什麼都要先照做再說', correct: false },
+            ],
+            explanation: '遇到疑似訂單或扣款問題，應自行開啟官方網站或 App 查詢，或撥打官方公布之客服專線查證。',
+          },
+        ],
+      },
+      {
+        id: 'phishing',
+        shortName: '釣魚簡訊',
+        title: '假冒政府／帳單釣魚連結',
+        badge: '惡意網址與個資竊取',
+        angle: (Math.PI * 2 * 3) / 5,
+        radius: 6.2,
+        yOffset: -0.5,
+        cases: [
+          {
+            sender: '簡訊發送者：未儲存號碼',
+            scenario: '「【交通罰單／水電費催繳】您的帳單已逾期，將於今日停用／加收滯納金，請立即至 http://tw-gov-pay-check.xyz/bill 完成線上繳費。」',
+            isScam: true,
+            clues: [
+              { text: '網址結尾不是政府官方的「.gov.tw」，而是可疑的「.xyz」仿冒網域', correct: true },
+              { text: '網址前面有「http」或包含「gov」字樣，就一定是政府機關網站', correct: false },
+              { text: '簡訊提到「逾期滯納金」，點進去輸入信用卡號就能立刻查詢', correct: false },
+            ],
+            explanation: '台灣政府機關官方網站網域為「.gov.tw」。釣魚簡訊常以催繳、罰單、點數到期為藉口，誘導點擊假網頁並輸入信用卡卡號、網銀帳密或驗證碼。',
+          },
+          {
+            sender: '監理服務網官方網站（自行於瀏覽器輸入 gov.tw 網址）',
+            scenario: '「你自行在瀏覽器輸入官方監理服務網網址並確認憑證正確後，查詢名下無未繳罰單，也未在任何來路不明簡訊連結中輸入個資。」',
+            isScam: false,
+            clues: [
+              { text: '不點簡訊短網址，改由自行輸入或書籤開啟官方網站查證，是安全的做法', correct: true },
+              { text: '只要看到繳費畫面，不管網址是什麼都直接輸入信用卡安全碼', correct: false },
+              { text: '簡訊連結只要能打開網頁，就代表百分之百安全', correct: false },
+            ],
+            explanation: '養成「不點簡訊連結、自行搜尋或使用書籤進入官網」的習慣，能有效阻絕釣魚網站竊取個資與信用卡資料。',
+          },
+        ],
+      },
+      {
+        id: 'deepfake',
+        shortName: 'AI 視訊',
+        title: 'AI 深偽換臉與親友急難借款',
+        badge: '新型態社交工程',
+        angle: (Math.PI * 2 * 4) / 5,
+        radius: 6.2,
+        yOffset: 0.3,
+        cases: [
+          {
+            sender: 'LINE 好友傳訊（帳號頭貼與名稱與親友相同）',
+            scenario: '「我手機壞掉暫時用這個帳號，現在急需周轉 4 萬元處理事情，先幫我匯到這個帳戶，晚點立刻還你！剛剛視訊一下就掛斷，訊號好像不太穩。」',
+            isScam: true,
+            clues: [
+              { text: '即使看到短暫視訊或熟面孔，也可能涉及帳號盜用或 AI 換臉，轉帳前務必用原電話回撥查證', correct: true },
+              { text: '只要對方說「換新帳號」且「很急」，就應該立刻匯款幫忙', correct: false },
+              { text: '視訊畫面裡有看到人臉，就完全不可能有造假或冒充風險', correct: false },
+            ],
+            explanation: '詐騙集團可能盜用親友帳號或結合 AI 變聲、換臉製造急迫感。凡親友傳訊要求匯款或借款，務必透過原本熟悉的電話號碼回撥或當面／約定暗號查證。',
+          },
+          {
+            sender: '平常聯繫的親友本人（你用原本電話回撥確認）',
+            scenario: '「你用原本通訊錄裡的電話號碼回撥給親友，對方接聽後表示自己沒有傳訊息借錢，也沒有換新帳號，剛剛是有人冒充他傳訊息。」',
+            isScam: false,
+            clues: [
+              { text: '主動用原本管道回撥查證，成功識破冒充借款並守住資金', correct: true },
+              { text: '既然對方說沒借錢，還是匯一點過去以防萬一', correct: false },
+              { text: '以後只要是朋友傳訊息來一律不理會，也不查證', correct: false },
+            ],
+            explanation: '「多一通回撥查證」就能拆穿多數親友冒充詐騙。保持冷靜查證，既能保護荷包也能提醒親友注意帳號安全。',
+          },
+        ],
+      },
+    ];
+
+    const TEXTBOOK_CHAPTERS = [
+      {
+        title: '第 1 章：165 防詐心法與冷靜機制',
+        subtitle: '遇到突發狀況先按下暫停鍵',
+        points: [
+          '詐騙常利用「急迫感、權威感、高額報酬、恐懼感」干擾你的判斷力。',
+          '牢記「一聽、二掛、三撥打 165」：先聽清訴求、立刻掛斷或離開現場、獨立管道查證。',
+          '凡涉及轉帳、操作 ATM、提供 OTP 驗證碼或下載未知 App，一律先停下來核對。',
+        ],
+        keyword: '核心口訣：不聽信、不點擊、不操作；要冷靜、要查證、要保存。',
+        threatId: 'police',
+      },
+      {
+        title: '第 2 章：假檢警話術拆解',
+        subtitle: '司法機關不會要求監管帳戶或電話辦案',
+        points: [
+          '常見話術：涉及洗錢／刑案、凍結帳戶、偵查不公開不得洩漏、派員監管資產。',
+          '真實原則：檢警與法院不會要求民眾匯款至「監管帳戶」，也不會透過通訊軟體傳送公文要求轉帳。',
+          '應對方式：掛斷電話後，自行查詢 165 反詐騙專線或當地警局公開電話求證。',
+        ],
+        keyword: '高危關鍵字：監管帳戶、偵查不公開、凍結帳戶、+886 來電。',
+        threatId: 'police',
+      },
+      {
+        title: '第 3 章：假投資與飆股群組陷阱',
+        subtitle: '高報酬承諾與個人帳戶收款是重大警訊',
+        points: [
+          '常見話術：老師帶單、內線消息、保證獲利、穩賺不賠、先給小額甜頭再誘騙加碼。',
+          '真實原則：投資一定有風險，合法投資管道不會要求將資金匯入個人帳戶或來路不明的 App。',
+          '應對方式：離開不明投資群組，切勿聽信網友或群組截圖而投入資金。',
+        ],
+        keyword: '高危關鍵字：保證獲利、穩賺不賠、代操專員、內部申購。',
+        threatId: 'invest',
+      },
+      {
+        title: '第 4 章：解除分期與釣魚連結防範',
+        subtitle: 'ATM 無法解除分期，認明 .gov.tw 官方網域',
+        points: [
+          'ATM 與網銀沒有「解除分期付款」或「取消自動扣款」功能，凡引導操作機台皆為詐騙。',
+          '釣魚簡訊常假冒電商、物流、銀行或政府規費催繳，附上仿冒網域或短網址。',
+          '應對方式：不點簡訊連結，自行搜尋或由官方 App 登入查詢，並確認政府網域為 .gov.tw。',
+        ],
+        keyword: '高危關鍵字：解除分期、操作 ATM、短網址、.xyz 仿冒網域。',
+        threatId: 'phishing',
+      },
+      {
+        title: '第 5 章：AI 視訊與親友急難查證',
+        subtitle: '眼見不一定為憑，回撥原號碼最保險',
+        points: [
+          '新型詐騙可能盜用社群／通訊帳號，或結合 AI 換臉、變聲製造短暫視訊或語音。',
+          '常見藉口：手機故障換新帳號、急需醫藥／周轉金、請代收款項。',
+          '應對方式：使用原本熟悉的電話號碼回撥，或以只有彼此知道的細節／約定暗號查證。',
+        ],
+        keyword: '高危關鍵字：換新帳號、急需周轉、視訊訊號不穩、立刻匯款。',
+        threatId: 'deepfake',
+      },
+    ];
+
+    const MODE_CONFIG = {
+      guided: { label: '新手導覽', points: 15 },
+      standard: { label: '標準防禦', points: 20 },
+      challenge: { label: '特攻高分', points: 35 },
+    };
+
+    const PLAN_CONFIG = {
+      monthly: { name: 'VIP 月付防禦通行證', priceText: 'NT$ 149', amount: 149, days: 30 },
+      yearly: { name: 'VIP 年付守護者方案', priceText: 'NT$ 1,340', amount: 1340, days: 365 },
+    };
+
+    // =========================================================================
+    // 3. 狀態管理與本地存檔（localStorage）
+    // =========================================================================
+    const STORAGE_KEY = 'anti_scam_3d_full_state_v1';
+    const state = {
+      solvedIds: new Set(),
+      score: 0,
+      streak: 0,
+      bestStreak: 0,
+      mode: 'standard',
+      activeThreat: null,
+      activeCase: null,
+      activeCaseIndex: 0,
+      selectedJudgeIsScam: null,
+      shieldPulse: 0,
+      alertPulse: 0,
+      mistakes: [],
+      user: null,
+      authMode: 'login',
+      selectedPlan: 'monthly',
+      selectedPayMethod: 'card',
+      bookChapterIndex: 0,
+    };
+
+    function getComboMultiplier(streak) {
+      if (streak >= 5) return 2.0;
+      if (streak >= 3) return 1.5;
+      if (streak >= 2) return 1.25;
+      return 1.0;
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            solvedIds: Array.from(state.solvedIds),
+            score: state.score,
+            streak: state.streak,
+            bestStreak: state.bestStreak,
+            mode: state.mode,
+            mistakes: state.mistakes,
+            user: state.user,
+          })
+        );
+      } catch (_) {}
+    }
+
+    function loadPersistedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.solvedIds)) state.solvedIds = new Set(parsed.solvedIds);
+        if (typeof parsed.score === 'number') state.score = parsed.score;
+        if (typeof parsed.streak === 'number') state.streak = parsed.streak;
+        if (typeof parsed.bestStreak === 'number') state.bestStreak = parsed.bestStreak;
+        if (parsed.mode && MODE_CONFIG[parsed.mode]) state.mode = parsed.mode;
+        if (Array.isArray(parsed.mistakes)) state.mistakes = parsed.mistakes;
+        if (parsed.user && typeof parsed.user === 'object') state.user = parsed.user;
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 4. Three.js 3D 數位防禦場景建立
+    // =========================================================================
+    const canvas = document.getElementById('scene-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x040814);
+    scene.fog = new THREE.FogExp2(0x040814, 0.024);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(0, 2.2, 13.5);
+
+    // 燈光配置
+    scene.add(new THREE.AmbientLight(0x94a3b8, 0.75));
+    const keyLight = new THREE.DirectionalLight(0x7dd3fc, 1.35);
+    keyLight.position.set(10, 16, 12);
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0x22d3ee, 1.8, 35);
+    rimLight.position.set(-8, -4, 8);
+    scene.add(rimLight);
+
+    // 背景星空粒子
+    const starCount = 700;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      starPositions[i * 3] = (Math.random() - 0.5) * 70;
+      starPositions[i * 3 + 1] = (Math.random() - 0.5) * 50;
+      starPositions[i * 3 + 2] = (Math.random() - 0.5) * 70;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const stars = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0x67e8f9, size: 0.16, transparent: true, opacity: 0.65 })
+    );
+    scene.add(stars);
+
+    // 中央 165 防禦核心群組
+    const coreGroup = new THREE.Group();
+    scene.add(coreGroup);
+
+    const innerCoreMat = new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.65,
+      roughness: 0.25,
+      metalness: 0.6,
+    });
+    const innerCore = new THREE.Mesh(new THREE.IcosahedronGeometry(1.55, 1), innerCoreMat);
+    coreGroup.add(innerCore);
+
+    const shieldShellMat = new THREE.MeshBasicMaterial({
+      color: 0x22d3ee,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.45,
+    });
+    const shieldShell = new THREE.Mesh(new THREE.IcosahedronGeometry(2.15, 2), shieldShellMat);
+    coreGroup.add(shieldShell);
+
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(2.85, 0.03, 12, 80),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55 })
+    );
+    ring1.rotation.x = Math.PI / 2.2;
+    coreGroup.add(ring1);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(3.45, 0.022, 12, 80),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 })
+    );
+    ring2.rotation.x = -Math.PI / 3;
+    ring2.rotation.y = Math.PI / 5;
+    coreGroup.add(ring2);
+
+    const fullDomeMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      wireframe: true,
+      transparent: true,
+      opacity: 0,
+    });
+    const fullDomeShield = new THREE.Mesh(new THREE.IcosahedronGeometry(4.35, 2), fullDomeMat);
+    coreGroup.add(fullDomeShield);
+
+    // 建立 5 個威脅節點與核心連線
+    const threatMeshes = [];
+    const clickableMeshes = [];
+
+    THREAT_DATA.forEach((threat) => {
+      const nodeGroup = new THREE.Group();
+      const x = Math.cos(threat.angle) * threat.radius;
+      const z = Math.sin(threat.angle) * threat.radius;
+      nodeGroup.position.set(x, threat.yOffset, z);
+
+      const orbMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xea580c,
+        emissiveIntensity: 0.5,
+        roughness: 0.3,
+        metalness: 0.35,
+      });
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 1), orbMat);
+      orb.userData.threatId = threat.id;
+      nodeGroup.add(orb);
+
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0xfb923c,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.55,
+      });
+      const halo = new THREE.Mesh(new THREE.OctahedronGeometry(1.02, 0), haloMat);
+      halo.userData.threatId = threat.id;
+      nodeGroup.add(halo);
+
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        nodeGroup.position.clone(),
+      ]);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: 0xf97316,
+        transparent: true,
+        opacity: 0.28,
+      });
+      const linkLine = new THREE.Line(lineGeo, lineMat);
+      scene.add(linkLine);
+      scene.add(nodeGroup);
+
+      clickableMeshes.push(orb, halo);
+      threatMeshes.push({
+        id: threat.id,
+        nodeGroup,
+        orb,
+        halo,
+        orbMat,
+        haloMat,
+        linkLine,
+        linkMat: lineMat,
+        baseY: threat.yOffset,
+        phase: threat.angle,
+      });
+    });
+
+    function refreshThreatVisuals() {
+      threatMeshes.forEach((item) => {
+        const solved = state.solvedIds.has(item.id);
+        if (solved) {
+          item.orbMat.color.setHex(0x10b981);
+          item.orbMat.emissive.setHex(0x059669);
+          item.haloMat.color.setHex(0x34d399);
+          item.linkMat.color.setHex(0x34d399);
+          item.linkMat.opacity = 0.45;
+        } else {
+          item.orbMat.color.setHex(0xf97316);
+          item.orbMat.emissive.setHex(0xea580c);
+          item.haloMat.color.setHex(0xfb923c);
+          item.linkMat.color.setHex(0xf97316);
+          item.linkMat.opacity = 0.25;
+        }
+      });
+
+      const barContainer = document.getElementById('threat-quick-bar');
+      if (barContainer) {
+        barContainer.innerHTML = '';
+        THREAT_DATA.forEach((t) => {
+          const solved = state.solvedIds.has(t.id);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = solved
+            ? 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/50 hover:bg-emerald-500/30 cursor-pointer transition'
+            : 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-orange-500/15 text-orange-200 border border-orange-400/45 hover:bg-orange-500/25 cursor-pointer transition';
+          btn.textContent = `${solved ? '✓ ' : '● '}${t.shortName}`;
+          btn.addEventListener('click', () => {
+            sound.playClick();
+            openQuizByThreatId(t.id, 0);
+          });
+          barContainer.appendChild(btn);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 5. 視覺回饋、HUD 更新、大廳、測驗、3D 課本與會員系統
+    // =========================================================================
+    const vignetteEl = document.getElementById('feedback-vignette');
+    let vignetteTimer = null;
+    function flashVignette(type) {
+      if (!vignetteEl) return;
+      vignetteEl.style.background =
+        type === 'safe'
+          ? 'radial-gradient(circle, rgba(16,185,129,0) 52%, rgba(16,185,129,0.42) 100%)'
+          : 'radial-gradient(circle, rgba(244,63,94,0) 52%, rgba(244,63,94,0.48) 100%)';
+      vignetteEl.style.opacity = '1';
+      clearTimeout(vignetteTimer);
+      vignetteTimer = setTimeout(() => {
+        vignetteEl.style.opacity = '0';
+      }, 320);
+    }
+
+    function recordMistake(threat, caseItem) {
+      if (!threat || !caseItem) return;
+      const exists = state.mistakes.some(
+        (m) => m.threatId === threat.id && m.sender === caseItem.sender
+      );
+      if (!exists) {
+        state.mistakes.unshift({
+          threatId: threat.id,
+          threatName: threat.title,
+          sender: caseItem.sender,
+          explanation: caseItem.explanation,
+          recordedAt: new Date().toLocaleString('zh-TW', { hour12: false }),
+        });
+        if (state.mistakes.length > 20) state.mistakes.pop();
+      }
+    }
+
+    function syncMemberUI() {
+      const pill = document.getElementById('lobby-member-pill');
+      const authBtn = document.getElementById('lobby-btn-auth');
+      const greeting = document.getElementById('member-greeting');
+      const emailDisp = document.getElementById('member-email-display');
+      const badge = document.getElementById('member-badge');
+      const expiry = document.getElementById('member-expiry');
+      const logoutBtn = document.getElementById('btn-member-logout');
+
+      if (!state.user) {
+        if (pill) {
+          pill.textContent = '訪客模式';
+          pill.className = 'px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/80 text-slate-200 text-xs font-bold cursor-pointer transition';
+        }
+        if (authBtn) authBtn.textContent = '登入 / 註冊';
+        if (greeting) greeting.textContent = '尚未登入會員帳號';
+        if (emailDisp) emailDisp.textContent = '登入後可解鎖專屬會員權益、購買進階方案與查看防禦紀錄。';
+        if (badge) {
+          badge.textContent = 'FREE 免費訪客';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-black bg-slate-800 text-slate-300 border border-slate-600';
+        }
+        if (expiry) expiry.textContent = '尚未開通付費會員';
+        logoutBtn?.classList.add('hidden');
+        document.getElementById('member-profile-edit')?.classList.add('hidden');
+        document.getElementById('btn-cancel-subscription')?.classList.add('hidden');
+      } else {
+        const displayName = state.user.name || '防禦會員';
+        const isVip = Boolean(state.user.isVip);
+        if (pill) {
+          pill.textContent = isVip ? `VIP・${displayName}` : `會員・${displayName}`;
+          pill.className = isVip
+            ? 'px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/70 text-amber-200 text-xs font-bold cursor-pointer transition'
+            : 'px-3 py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/70 text-cyan-200 text-xs font-bold cursor-pointer transition';
+        }
+        if (authBtn) authBtn.textContent = displayName;
+        if (greeting) greeting.textContent = `歡迎回來，${displayName}`;
+        if (emailDisp) emailDisp.textContent = `帳號：${state.user.email || '已驗證會員'}`;
+        if (badge) {
+          badge.textContent = isVip ? (state.user.planName || 'VIP 數位防禦會員') : 'STANDARD 一般會員';
+          badge.className = isVip
+            ? 'px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-500/25 text-amber-200 border border-amber-400/70'
+            : 'px-2.5 py-0.5 rounded-full text-[11px] font-black bg-cyan-500/25 text-cyan-200 border border-cyan-400/70';
+        }
+        if (expiry) {
+          expiry.textContent = isVip && state.user.planExpires
+            ? `方案有效至 ${state.user.planExpires}`
+            : '尚未開通付費方案';
+        }
+        logoutBtn?.classList.remove('hidden');
+        document.getElementById('member-profile-edit')?.classList.remove('hidden');
+        const codeInput = document.getElementById('member-codename-input');
+        if (codeInput && document.activeElement !== codeInput) codeInput.value = displayName;
+        document.getElementById('btn-cancel-subscription')?.classList.toggle('hidden', !isVip);
+      }
+
+      // 更新會員首頁數據與成就徽章
+      document.getElementById('member-stat-score').textContent = String(state.score);
+      document.getElementById('member-stat-solved').textContent = `${state.solvedIds.size} / ${THREAT_DATA.length}`;
+      document.getElementById('member-stat-mistakes').textContent = String(state.mistakes.length);
+
+      const achGrid = document.getElementById('member-achievements-grid');
+      if (achGrid) {
+        const achievements = [
+          { title: '初試鋒芒', desc: '解除第 1 種威脅', unlocked: state.solvedIds.size >= 1 },
+          { title: '連擊高手', desc: '達成 3 連擊以上', unlocked: state.bestStreak >= 3 },
+          { title: '全區防盾', desc: '解除全部 5 種威脅', unlocked: state.solvedIds.size >= THREAT_DATA.length },
+          { title: 'VIP 守護者', desc: '開通付費防禦會員', unlocked: Boolean(state.user?.isVip) },
+        ];
+        achGrid.innerHTML = achievements
+          .map(
+            (a) => `
+            <div class="rounded-xl p-2.5 border ${
+              a.unlocked
+                ? 'bg-emerald-950/40 border-emerald-400/60 text-emerald-100'
+                : 'bg-slate-900/60 border-slate-800 text-slate-500'
+            }">
+              <div class="font-black text-xs">${a.unlocked ? '★ ' : '☆ '}${a.title}</div>
+              <div class="text-[10px] mt-0.5 opacity-85">${a.desc}</div>
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      const ordersEl = document.getElementById('member-orders-list');
+      if (ordersEl) {
+        const orders = state.user?.orders || [];
+        if (!orders.length) {
+          ordersEl.innerHTML = '<div class="text-slate-400">尚無付款紀錄，點擊「購買 / 升級會員」即可體驗方案開通。</div>';
+        } else {
+          ordersEl.innerHTML = orders
+            .map(
+              (o) => `
+              <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-slate-800/80 last:border-none">
+                <div>
+                  <span class="font-bold text-amber-300">${o.planName}</span>
+                  <span class="text-slate-400 ml-2">(${o.payLabel})</span>
+                </div>
+                <div class="text-right font-tech">
+                  <span class="text-emerald-300 font-bold">${o.priceText}</span>
+                  <span class="text-slate-500 text-[11px] ml-2">${o.date}</span>
+                </div>
+              </div>
+            `
+            )
+            .join('');
+        }
+      }
+
+      const mistakesEl = document.getElementById('member-mistakes-list');
+      if (mistakesEl) {
+        if (!state.mistakes.length) {
+          mistakesEl.innerHTML = '<div class="text-slate-400">目前沒有錯題紀錄，繼續保持高警覺！</div>';
+        } else {
+          mistakesEl.innerHTML = state.mistakes
+            .map(
+              (m) => `
+              <div class="rounded-xl bg-slate-950/70 border border-rose-500/25 p-2.5 space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-rose-300">${m.threatName}</span>
+                  <span class="text-slate-500">${m.recordedAt}</span>
+                </div>
+                <div class="text-[11px] text-slate-400">${m.sender}</div>
+                <p class="text-xs text-slate-200 leading-relaxed">${m.explanation}</p>
+              </div>
+            `
+            )
+            .join('');
+        }
+      }
+    }
+
+    function updateHud() {
+      const total = THREAT_DATA.length;
+      const solved = state.solvedIds.size;
+      const mult = getComboMultiplier(state.streak);
+      document.getElementById('hud-progress-text').textContent = `${solved} / ${total}`;
+      document.getElementById('hud-progress-bar').style.width = `${(solved / total) * 100}%`;
+      document.getElementById('hud-score').textContent = String(state.score);
+      const comboEl = document.getElementById('hud-combo');
+      if (comboEl) comboEl.textContent = `x${mult} (${state.streak}連)`;
+
+      if (solved >= total) {
+        document.getElementById('badge-complete').classList.remove('hidden');
+        fullDomeMat.opacity = 0.24;
+      } else {
+        document.getElementById('badge-complete').classList.add('hidden');
+        fullDomeMat.opacity = 0;
+      }
+
+      // 同步大廳進度顯示
+      document.getElementById('lobby-progress').textContent = `${solved} / ${total}`;
+      document.getElementById('lobby-score').textContent = String(state.score);
+      document.getElementById('lobby-streak').textContent = `${state.bestStreak} 連擊`;
+
+      refreshThreatVisuals();
+      persistState();
+      syncMemberUI();
+    }
+
+    function markThreatSolved(threatId) {
+      state.streak += 1;
+      if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+      const basePts = MODE_CONFIG[state.mode]?.points ?? 20;
+      const mult = getComboMultiplier(state.streak);
+      const rawPts = !state.solvedIds.has(threatId) ? basePts : Math.max(5, Math.round(basePts * 0.25));
+      const gained = Math.round(rawPts * mult);
+
+      state.solvedIds.add(threatId);
+      state.score += gained;
+      state.shieldPulse = 1.0;
+      updateHud();
+      return gained;
+    }
+
+    // 遊戲大廳互動
+    const lobbyEl = document.getElementById('game-lobby');
+    function renderLobbyThreatBrief() {
+      const list = document.getElementById('lobby-threat-list');
+      if (!list) return;
+      list.innerHTML = THREAT_DATA.map((t) => {
+        const solved = state.solvedIds.has(t.id);
+        return `
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-950/75 border border-slate-800 px-3 py-2 text-xs">
+            <div>
+              <div class="font-bold text-white">${t.title}</div>
+              <div class="text-[11px] text-slate-400">${t.badge}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              solved ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50' : 'bg-orange-500/15 text-orange-300 border border-orange-400/40'
+            }">${solved ? '已解除' : '警戒中'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function refreshModeCards() {
+      document.querySelectorAll('.mode-card').forEach((card) => {
+        const active = card.dataset.mode === state.mode;
+        card.className = active
+          ? 'mode-card text-left p-3.5 rounded-2xl border border-cyan-400 bg-cyan-950/40 transition cursor-pointer'
+          : 'mode-card text-left p-3.5 rounded-2xl border border-slate-700/80 bg-slate-900/70 hover:border-cyan-400/60 transition cursor-pointer';
+      });
+    }
+
+    document.querySelectorAll('.mode-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        sound.playClick();
+        state.mode = card.dataset.mode;
+        refreshModeCards();
+        persistState();
+      });
+    });
+
+    document.getElementById('btn-enter-arena').addEventListener('click', () => {
+      sound.playSuccess();
+      lobbyEl.classList.add('hidden');
+    });
+
+    document.getElementById('hud-btn-lobby').addEventListener('click', () => {
+      sound.playClick();
+      renderLobbyThreatBrief();
+      refreshModeCards();
+      lobbyEl.classList.remove('hidden');
+    });
+
+    document.getElementById('lobby-btn-reset').addEventListener('click', () => {
+      sound.playClick();
+      state.solvedIds.clear();
+      state.mistakes = [];
+      state.score = 0;
+      state.streak = 0;
+      state.bestStreak = 0;
+      updateHud();
+      renderLobbyThreatBrief();
+    });
+
+    // 測驗 Modal 邏輯
+    const quizModal = document.getElementById('quiz-modal');
+    function openQuizByThreatId(threatId, caseIndex = 0) {
+      const threat = THREAT_DATA.find((t) => t.id === threatId);
+      if (!threat) return;
+      state.activeThreat = threat;
+      const cases = threat.cases || [];
+      const idx = Math.max(0, Math.min(cases.length - 1, caseIndex));
+      state.activeCaseIndex = idx;
+      state.activeCase = cases[idx];
+      state.selectedJudgeIsScam = null;
+
+      document.getElementById('quiz-badge').textContent = `${threat.badge}・${MODE_CONFIG[state.mode]?.label || '標準防禦'}`;
+      document.getElementById('quiz-case-counter').textContent = `情境 ${idx + 1} / ${cases.length}`;
+      document.getElementById('quiz-title').textContent = threat.title;
+      document.getElementById('quiz-sender').textContent = `發訊來源：${state.activeCase.sender}`;
+      document.getElementById('quiz-scenario').textContent = state.activeCase.scenario;
+
+      document.getElementById('step-1').classList.remove('hidden');
+      document.getElementById('step-2').classList.add('hidden');
+      document.getElementById('quiz-result').classList.add('hidden');
+
+      quizModal.classList.remove('hidden');
+      quizModal.classList.add('flex');
+    }
+
+    function handleJudgeChoice(userSaysScam) {
+      if (!state.activeCase) return;
+      sound.playClick();
+      state.selectedJudgeIsScam = userSaysScam;
+      const actuallyScam = Boolean(state.activeCase.isScam);
+
+      if (userSaysScam !== actuallyScam) {
+        state.streak = 0;
+        sound.playAlert();
+        state.alertPulse = 1.0;
+        flashVignette('danger');
+        recordMistake(state.activeThreat, state.activeCase);
+        updateHud();
+
+        const resultBox = document.getElementById('quiz-result');
+        const resultTitle = document.getElementById('result-title');
+        resultBox.className = 'mt-4 rounded-2xl p-4 border bg-rose-950/55 border-rose-400/60';
+        resultTitle.className = 'text-sm font-black mb-1.5 text-rose-300';
+        resultTitle.textContent = '判斷有誤 — 差點落入陷阱或誤判！';
+        document.getElementById('result-explanation').textContent = state.activeCase.explanation;
+        resultBox.classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('step-1').classList.add('hidden');
+      const step2 = document.getElementById('step-2');
+      const optionsContainer = document.getElementById('clue-options');
+      optionsContainer.innerHTML = '';
+
+      state.activeCase.clues.forEach((clue) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'w-full text-left px-4 py-3 rounded-2xl bg-slate-900/90 hover:bg-cyan-950/50 border border-slate-700 hover:border-cyan-400/70 text-xs sm:text-sm text-slate-100 leading-relaxed cursor-pointer transition';
+        btn.textContent = clue.text;
+        btn.addEventListener('click', () => finishClueStep(clue.correct));
+        optionsContainer.appendChild(btn);
+      });
+
+      step2.classList.remove('hidden');
+    }
+
+    function finishClueStep(isClueCorrect) {
+      const resultBox = document.getElementById('quiz-result');
+      const resultTitle = document.getElementById('result-title');
+      const resultExp = document.getElementById('result-explanation');
+      document.getElementById('step-2').classList.add('hidden');
+
+      if (isClueCorrect) {
+        const gained = markThreatSolved(state.activeThreat.id);
+        sound.playSuccess();
+        flashVignette('safe');
+        resultBox.className = 'mt-4 rounded-2xl p-4 border bg-emerald-950/55 border-emerald-400/60';
+        resultTitle.className = 'text-sm font-black mb-1.5 text-emerald-300';
+        resultTitle.textContent = `防禦成功！+${gained} 分（目前 ${state.streak} 連擊）`;
+        resultExp.textContent = state.activeCase.explanation;
+      } else {
+        state.streak = 0;
+        sound.playAlert();
+        state.alertPulse = 1.0;
+        flashVignette('danger');
+        recordMistake(state.activeThreat, state.activeCase);
+        updateHud();
+        resultBox.className = 'mt-4 rounded-2xl p-4 border bg-rose-950/55 border-rose-400/60';
+        resultTitle.className = 'text-sm font-black mb-1.5 text-rose-300';
+        resultTitle.textContent = '破綻選擇有誤 — 連擊中斷，請再檢視防詐重點';
+        resultExp.textContent = state.activeCase.explanation;
+      }
+      resultBox.classList.remove('hidden');
+    }
+
+    document.getElementById('btn-judge-scam').addEventListener('click', () => handleJudgeChoice(true));
+    document.getElementById('btn-judge-safe').addEventListener('click', () => handleJudgeChoice(false));
+    document.getElementById('btn-retry-quiz').addEventListener('click', () => {
+      sound.playClick();
+      if (state.activeThreat) openQuizByThreatId(state.activeThreat.id, state.activeCaseIndex);
+    });
+    document.getElementById('btn-next-case').addEventListener('click', () => {
+      sound.playClick();
+      if (!state.activeThreat) return;
+      const totalCases = state.activeThreat.cases.length;
+      const nextIdx = (state.activeCaseIndex + 1) % totalCases;
+      openQuizByThreatId(state.activeThreat.id, nextIdx);
+    });
+    document.getElementById('btn-done-quiz').addEventListener('click', () => {
+      sound.playClick();
+      quizModal.classList.add('hidden');
+      quizModal.classList.remove('flex');
+    });
+    document.getElementById('btn-close-quiz').addEventListener('click', () => {
+      sound.playClick();
+      quizModal.classList.add('hidden');
+      quizModal.classList.remove('flex');
+    });
+
+    // 3D 課本與預習講義 Modal
+    const textbookModal = document.getElementById('textbook-modal');
+    function renderTextbookPage() {
+      const tabsEl = document.getElementById('book-tabs');
+      const contentEl = document.getElementById('book-page-content');
+      const chapter = TEXTBOOK_CHAPTERS[state.bookChapterIndex] || TEXTBOOK_CHAPTERS[0];
+
+      if (tabsEl) {
+        tabsEl.innerHTML = TEXTBOOK_CHAPTERS.map(
+          (ch, idx) => `
+          <button type="button" data-ch-idx="${idx}" class="book-tab-btn px-3 py-1 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition ${
+            idx === state.bookChapterIndex
+              ? 'bg-indigo-400 text-slate-950 font-black'
+              : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-800'
+          }">第 ${idx + 1} 章</button>
+        `
+        ).join('');
+
+        tabsEl.querySelectorAll('.book-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            sound.playClick();
+            state.bookChapterIndex = Number(btn.dataset.chIdx);
+            renderTextbookPage();
+          });
+        });
+      }
+
+      if (contentEl && chapter) {
+        contentEl.classList.remove('book-page-anim');
+        void contentEl.offsetWidth;
+        contentEl.classList.add('book-page-anim');
+        contentEl.innerHTML = `
+          <div class="space-y-1">
+            <div class="text-xs text-indigo-300 font-bold">${chapter.subtitle}</div>
+            <h4 class="text-xl font-black text-white">${chapter.title}</h4>
+          </div>
+          <div class="rounded-2xl bg-slate-900/85 border border-slate-800 p-4 space-y-2.5 text-xs sm:text-sm text-slate-200 leading-relaxed">
+            ${chapter.points.map((p) => `<p>• ${p}</p>`).join('')}
+          </div>
+          <div class="rounded-2xl bg-indigo-950/45 border border-indigo-400/40 p-3.5 text-xs sm:text-sm font-bold text-indigo-200">
+            ${chapter.keyword}
+          </div>
+        `;
+      }
+    }
+
+    function openTextbookModal(startIdx = 0) {
+      sound.playClick();
+      state.bookChapterIndex = Math.max(0, Math.min(TEXTBOOK_CHAPTERS.length - 1, startIdx));
+      renderTextbookPage();
+      textbookModal.classList.remove('hidden');
+      textbookModal.classList.add('flex');
+    }
+
+    document.getElementById('lobby-btn-book').addEventListener('click', () => openTextbookModal(0));
+    document.getElementById('hud-btn-book').addEventListener('click', () => openTextbookModal(0));
+    document.getElementById('btn-close-book').addEventListener('click', () => {
+      sound.playClick();
+      textbookModal.classList.add('hidden');
+      textbookModal.classList.remove('flex');
+    });
+    document.getElementById('btn-book-prev').addEventListener('click', () => {
+      sound.playClick();
+      state.bookChapterIndex = (state.bookChapterIndex - 1 + TEXTBOOK_CHAPTERS.length) % TEXTBOOK_CHAPTERS.length;
+      renderTextbookPage();
+    });
+    document.getElementById('btn-book-next').addEventListener('click', () => {
+      sound.playClick();
+      state.bookChapterIndex = (state.bookChapterIndex + 1) % TEXTBOOK_CHAPTERS.length;
+      renderTextbookPage();
+    });
+    document.getElementById('btn-book-practice').addEventListener('click', () => {
+      sound.playClick();
+      const chapter = TEXTBOOK_CHAPTERS[state.bookChapterIndex] || TEXTBOOK_CHAPTERS[0];
+      textbookModal.classList.add('hidden');
+      textbookModal.classList.remove('flex');
+      lobbyEl.classList.add('hidden');
+      openQuizByThreatId(chapter.threatId, 0);
+    });
+
+    // 165 求助卡、一鍵複製線索清單與關鍵字速查
+    const guideModal = document.getElementById('guide-modal');
+    function openGuideModal() {
+      sound.playClick();
+      guideModal.classList.remove('hidden');
+      guideModal.classList.add('flex');
+    }
+    document.getElementById('lobby-btn-guide').addEventListener('click', openGuideModal);
+    document.getElementById('btn-open-guide').addEventListener('click', openGuideModal);
+    document.getElementById('btn-close-guide').addEventListener('click', () => {
+      sound.playClick();
+      guideModal.classList.add('hidden');
+      guideModal.classList.remove('flex');
+    });
+
+    const KEYWORD_TIPS = {
+      '監管帳戶': '司法與檢警機關絕不會要求將存款轉入「監管帳戶」或交出提款卡，遇此說法請立即掛斷並撥打 165 查證。',
+      '解除分期': 'ATM 與網銀無法「解除分期付款」或取消扣款；遇到來電要求操作 ATM 或輸入驗證碼，請直接掛斷並向官方客服確認。',
+      '保證獲利': '凡宣稱「穩賺不賠、保證獲利、內線飆股」並要求匯款給個人帳戶或下載不明 App，皆為高風險投資詐騙。',
+      '.xyz / 短網址': '政府官方網站結尾為「.gov.tw」；收到催繳或驗證簡訊時，請勿直接點選陌生短網址，應自行開啟官方網站或 App 查詢。',
+      '急借錢 / 換新號': '即使視訊畫面看似親友，也可能結合 AI 深偽或帳號盜用；涉及轉帳借款請務必掛斷，改用原本舊號碼回撥或約定密語查證。',
+    };
+
+    document.querySelectorAll('.kw-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        sound.playClick();
+        const kw = chip.dataset.kw || '';
+        const detailEl = document.getElementById('scam-keyword-detail');
+        if (detailEl && KEYWORD_TIPS[kw]) {
+          detailEl.innerHTML = `<strong class="text-amber-300">【${kw}】</strong>${KEYWORD_TIPS[kw]}`;
+        }
+      });
+    });
+
+    document.getElementById('btn-copy-165-checklist').addEventListener('click', () => {
+      sound.playSuccess();
+      const text = document.getElementById('checklist-165-text')?.textContent || '';
+      const fb = document.getElementById('copy-165-feedback');
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        if (fb) {
+          fb.textContent = '✓ 已複製 165 查證／通報線索清單至剪貼簿！';
+          fb.classList.remove('hidden');
+        }
+      } catch (_) {}
+      document.body.removeChild(ta);
+    });
+
+    // 通關證書 Modal
+    const certificateModal = document.getElementById('certificate-modal');
+    document.getElementById('btn-open-certificate').addEventListener('click', () => {
+      sound.playSuccess();
+      const holder = state.user?.name
+        ? `${state.user.name}（${state.user.isVip ? 'VIP 會員' : '防禦會員'}）`
+        : '訪客防禦員';
+      document.getElementById('cert-holder-name').textContent = `守護者：${holder}`;
+      document.getElementById('cert-solved').textContent = `${state.solvedIds.size} / ${THREAT_DATA.length}`;
+      document.getElementById('cert-score').textContent = String(state.score);
+      document.getElementById('cert-streak').textContent = `${state.bestStreak} 連擊`;
+      certificateModal.classList.remove('hidden');
+      certificateModal.classList.add('flex');
+    });
+    document.getElementById('btn-close-certificate').addEventListener('click', () => {
+      sound.playClick();
+      certificateModal.classList.add('hidden');
+      certificateModal.classList.remove('flex');
+    });
+    document.getElementById('btn-copy-certificate').addEventListener('click', () => {
+      sound.playSuccess();
+      const holder = state.user?.name || '訪客防禦員';
+      const summary = `【165 數位防禦守護者證書】守護者：${holder}｜解除威脅：${state.solvedIds.size}/${THREAT_DATA.length}｜防禦評分：${state.score}｜最高連擊：${state.bestStreak}`;
+      const ta = document.createElement('textarea');
+      ta.value = summary;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+      document.getElementById('btn-copy-certificate').textContent = '已複製證書摘要 ✓';
+    });
+
+    // 登入 / 註冊、會員付款與會員首頁 Modal
+    const authModal = document.getElementById('auth-modal');
+    const checkoutModal = document.getElementById('checkout-modal');
+    const memberHomeModal = document.getElementById('member-home-modal');
+
+    function setAuthTab(mode) {
+      state.authMode = mode;
+      const isReg = mode === 'register';
+      document.getElementById('auth-modal-title').textContent = isReg ? '註冊防禦會員' : '會員登入';
+      document.getElementById('auth-name-field').classList.toggle('hidden', !isReg);
+      document.getElementById('btn-auth-submit').textContent = isReg ? '完成註冊並登入' : '立即登入';
+      document.getElementById('tab-auth-login').className = !isReg
+        ? 'py-2 rounded-xl bg-cyan-400 text-slate-950 cursor-pointer transition'
+        : 'py-2 rounded-xl text-slate-300 hover:text-white cursor-pointer transition';
+      document.getElementById('tab-auth-register').className = isReg
+        ? 'py-2 rounded-xl bg-cyan-400 text-slate-950 cursor-pointer transition'
+        : 'py-2 rounded-xl text-slate-300 hover:text-white cursor-pointer transition';
+      document.getElementById('auth-error').classList.add('hidden');
+    }
+
+    function openAuthModal(mode = 'login') {
+      sound.playClick();
+      setAuthTab(mode);
+      authModal.classList.remove('hidden');
+      authModal.classList.add('flex');
+    }
+
+    function openCheckoutModal() {
+      sound.playClick();
+      document.getElementById('checkout-success').classList.add('hidden');
+      checkoutModal.classList.remove('hidden');
+      checkoutModal.classList.add('flex');
+    }
+
+    function openMemberHomeModal() {
+      sound.playClick();
+      syncMemberUI();
+      memberHomeModal.classList.remove('hidden');
+      memberHomeModal.classList.add('flex');
+    }
+
+    document.getElementById('lobby-btn-auth').addEventListener('click', () => openAuthModal('login'));
+    document.getElementById('btn-open-auth-from-member').addEventListener('click', () => openAuthModal('login'));
+    document.getElementById('tab-auth-login').addEventListener('click', () => setAuthTab('login'));
+    document.getElementById('tab-auth-register').addEventListener('click', () => setAuthTab('register'));
+    document.getElementById('btn-close-auth').addEventListener('click', () => {
+      sound.playClick();
+      authModal.classList.add('hidden');
+      authModal.classList.remove('flex');
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const nameInput = document.getElementById('auth-name').value.trim();
+      const errEl = document.getElementById('auth-error');
+
+      if (!email || password.length < 4) {
+        errEl.textContent = '請輸入有效信箱與至少 4 位數密碼。';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      sound.playSuccess();
+      const defaultName = nameInput || email.split('@')[0] || '防禦會員';
+      const prevOrders = state.user?.email === email ? (state.user.orders || []) : [];
+      const prevVip = state.user?.email === email ? Boolean(state.user.isVip) : false;
+      const prevPlanName = state.user?.email === email ? state.user.planName : null;
+      const prevExpires = state.user?.email === email ? state.user.planExpires : null;
+
+      state.user = {
+        name: state.authMode === 'register' && nameInput ? nameInput : (state.user?.email === email ? state.user.name : defaultName),
+        email,
+        isVip: prevVip,
+        planName: prevPlanName,
+        planExpires: prevExpires,
+        orders: prevOrders,
+      };
+      persistState();
+      syncMemberUI();
+      authModal.classList.add('hidden');
+      authModal.classList.remove('flex');
+    });
+
+    document.getElementById('lobby-btn-checkout').addEventListener('click', openCheckoutModal);
+    document.getElementById('btn-open-checkout-from-member').addEventListener('click', openCheckoutModal);
+    document.getElementById('btn-close-checkout').addEventListener('click', () => {
+      sound.playClick();
+      checkoutModal.classList.add('hidden');
+      checkoutModal.classList.remove('flex');
+    });
+    document.getElementById('btn-cancel-checkout').addEventListener('click', () => {
+      sound.playClick();
+      checkoutModal.classList.add('hidden');
+      checkoutModal.classList.remove('flex');
+    });
+
+    document.querySelectorAll('.plan-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        sound.playClick();
+        state.selectedPlan = card.dataset.plan || 'monthly';
+        document.querySelectorAll('.plan-card').forEach((c) => {
+          const active = c.dataset.plan === state.selectedPlan;
+          c.className = active
+            ? 'plan-card text-left p-4 rounded-2xl border border-amber-400 bg-amber-500/15 space-y-1.5 cursor-pointer transition'
+            : 'plan-card text-left p-4 rounded-2xl border border-slate-700 bg-slate-900/75 hover:border-amber-400/60 space-y-1.5 cursor-pointer transition';
+        });
+        const planInfo = PLAN_CONFIG[state.selectedPlan];
+        document.getElementById('checkout-summary-price').textContent = `應付金額：${planInfo.priceText}`;
+      });
+    });
+
+    const PAY_LABELS = { card: '信用卡 / 金融卡', linepay: 'LINE Pay', atm: '虛擬 ATM' };
+    document.querySelectorAll('.pay-method').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sound.playClick();
+        state.selectedPayMethod = btn.dataset.pay || 'card';
+        document.querySelectorAll('.pay-method').forEach((b) => {
+          const active = b.dataset.pay === state.selectedPayMethod;
+          b.className = active
+            ? 'pay-method py-2 px-3 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-200 font-bold cursor-pointer'
+            : 'pay-method py-2 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold cursor-pointer';
+        });
+        document.getElementById('card-fields').classList.toggle('hidden', state.selectedPayMethod !== 'card');
+      });
+    });
+
+    document.getElementById('btn-confirm-pay').addEventListener('click', () => {
+      sound.playSuccess();
+      const planInfo = PLAN_CONFIG[state.selectedPlan] || PLAN_CONFIG.monthly;
+      const now = new Date();
+      const expDate = new Date(now.getTime() + planInfo.days * 86400000);
+      const expStr = expDate.toISOString().slice(0, 10);
+      const dateStr = now.toLocaleDateString('zh-TW');
+
+      if (!state.user) {
+        state.user = {
+          name: '防禦會員',
+          email: 'member@165shield.local',
+          isVip: true,
+          planName: planInfo.name,
+          planExpires: expStr,
+          orders: [],
+        };
+      } else {
+        state.user.isVip = true;
+        state.user.planName = planInfo.name;
+        state.user.planExpires = expStr;
+      }
+
+      state.user.orders = [
+        {
+          planName: planInfo.name,
+          priceText: planInfo.priceText,
+          payLabel: PAY_LABELS[state.selectedPayMethod] || '信用卡',
+          date: dateStr,
+        },
+        ...(state.user.orders || []),
+      ];
+
+      persistState();
+      syncMemberUI();
+
+      const successBox = document.getElementById('checkout-success');
+      document.getElementById('checkout-success-desc').textContent = `已開通 ${planInfo.name}（有效期限至 ${expStr}），感謝你加入 165 防禦陣線。`;
+      successBox.classList.remove('hidden');
+    });
+
+    document.getElementById('lobby-btn-member-home').addEventListener('click', openMemberHomeModal);
+    document.getElementById('lobby-member-pill').addEventListener('click', openMemberHomeModal);
+    document.getElementById('btn-close-member-home').addEventListener('click', () => {
+      sound.playClick();
+      memberHomeModal.classList.add('hidden');
+      memberHomeModal.classList.remove('flex');
+    });
+
+    document.getElementById('btn-member-logout').addEventListener('click', () => {
+      sound.playClick();
+      state.user = null;
+      persistState();
+      syncMemberUI();
+    });
+
+    document.getElementById('btn-save-codename').addEventListener('click', () => {
+      if (!state.user) return;
+      const nextName = (document.getElementById('member-codename-input').value || '').trim();
+      if (!nextName) return;
+      sound.playSuccess();
+      state.user.name = nextName;
+      persistState();
+      syncMemberUI();
+    });
+
+    document.getElementById('btn-cancel-subscription').addEventListener('click', () => {
+      if (!state.user) return;
+      sound.playClick();
+      state.user.isVip = false;
+      state.user.planExpires = '已取消續訂';
+      persistState();
+      syncMemberUI();
+    });
+
+    document.getElementById('btn-clear-mistakes').addEventListener('click', () => {
+      sound.playClick();
+      state.mistakes = [];
+      persistState();
+      syncMemberUI();
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      const muted = sound.toggleMute();
+      document.getElementById('icon-sound-on')?.classList.toggle('hidden', muted);
+      document.getElementById('icon-sound-off')?.classList.toggle('hidden', !muted);
+      if (!muted) sound.playClick();
+    });
+
+    // =========================================================================
+    // 6. 3D 滑鼠/觸控旋轉視角、點擊節點與主渲染迴圈
+    // =========================================================================
+    let isDragging = false;
+    let dragMoved = false;
+    let prevX = 0;
+    let prevY = 0;
+    let orbitYaw = 0;
+    let orbitPitch = 0.18;
+
+    function onPointerDown(clientX, clientY) {
+      isDragging = true;
+      dragMoved = false;
+      prevX = clientX;
+      prevY = clientY;
+    }
+
+    function onPointerMove(clientX, clientY) {
+      if (!isDragging) return;
+      const dx = clientX - prevX;
+      const dy = clientY - prevY;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+      prevX = clientX;
+      prevY = clientY;
+      orbitYaw -= dx * 0.0065;
+      orbitPitch = Math.max(-0.45, Math.min(0.85, orbitPitch + dy * 0.005));
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+
+    function onPointerUp(clientX, clientY) {
+      const wasDrag = dragMoved;
+      isDragging = false;
+      if (wasDrag) return;
+
+      const rect = canvas.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length > 0) {
+        const threatId = hits[0].object.userData.threatId;
+        if (threatId) {
+          sound.playClick();
+          openQuizByThreatId(threatId, 0);
+        }
+      }
+    }
+
+    canvas.addEventListener('mousedown', (e) => onPointerDown(e.clientX, e.clientY));
+    window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', (e) => onPointerUp(e.clientX, e.clientY));
+
+    canvas.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length === 1) onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+      },
+      { passive: true }
+    );
+    window.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.touches.length === 1) onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      },
+      { passive: true }
+    );
+    window.addEventListener('touchend', (e) => {
+      const t = e.changedTouches?.[0];
+      if (t) onPointerUp(t.clientX, t.clientY);
+    });
+
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const dist = camera.position.length();
+        const nextDist = Math.max(8.5, Math.min(20, dist + e.deltaY * 0.008));
+        camera.position.setLength(nextDist);
+      },
+      { passive: false }
+    );
+
+    let lastTime = performance.now();
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      innerCore.rotation.y += dt * 0.45;
+      innerCore.rotation.x += dt * 0.2;
+      shieldShell.rotation.y -= dt * 0.28;
+      if (fullDomeMat.opacity > 0) {
+        fullDomeShield.rotation.y += dt * 0.18;
+        fullDomeShield.rotation.x -= dt * 0.1;
+      }
+      ring1.rotation.z += dt * 0.4;
+      ring2.rotation.z -= dt * 0.3;
+      stars.rotation.y += dt * 0.02;
+
+      if (state.shieldPulse > 0) {
+        state.shieldPulse = Math.max(0, state.shieldPulse - dt * 1.8);
+        const s = 1 + state.shieldPulse * 0.22;
+        shieldShell.scale.setScalar(s);
+        innerCoreMat.emissive.setHex(0x10b981);
+        innerCoreMat.emissiveIntensity = 0.65 + state.shieldPulse * 0.9;
+      } else if (state.alertPulse > 0) {
+        state.alertPulse = Math.max(0, state.alertPulse - dt * 2.0);
+        innerCoreMat.emissive.setHex(0xf43f5e);
+        innerCoreMat.emissiveIntensity = 0.65 + state.alertPulse * 1.1;
+      } else {
+        shieldShell.scale.setScalar(1);
+        innerCoreMat.emissive.setHex(0x0284c7);
+        innerCoreMat.emissiveIntensity = 0.65;
+      }
+
+      threatMeshes.forEach((item) => {
+        item.orb.rotation.y += dt * 0.9;
+        item.halo.rotation.x -= dt * 0.65;
+        item.halo.rotation.y += dt * 0.5;
+        item.nodeGroup.position.y = item.baseY + Math.sin(now * 0.0022 + item.phase) * 0.25;
+      });
+
+      const radius = camera.position.length();
+      camera.position.x = radius * Math.cos(orbitPitch) * Math.sin(orbitYaw);
+      camera.position.y = radius * Math.sin(orbitPitch);
+      camera.position.z = radius * Math.cos(orbitPitch) * Math.cos(orbitYaw);
+      camera.lookAt(0, 0, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    function handleResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', handleResize);
+
+    window.onload = () => {
+      loadPersistedState();
+      handleResize();
+      refreshModeCards();
+      renderLobbyThreatBrief();
+      updateHud();
+      animate();
+    };
+  </script>
+</body>
+</html>
